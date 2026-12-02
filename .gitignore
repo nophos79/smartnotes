@@ -1,0 +1,7 @@
+node_modules/
+dist-tauri/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+release-assets/
+.env

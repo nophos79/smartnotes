@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#059669">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
+  <link rel="icon" type="image/png" href="icon-192.png?v=4">
+  <title>Política de Privacidad — SmartNotes</title>
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #10b981;
+      --accent-dark: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.12), transparent 45%), var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.65;
+      padding: 2rem 1rem 4rem;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.25rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 1.5rem;
+      margin-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .brand-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+    }
+    h1 {
+      font-size: 1.75rem;
+      margin-bottom: 0.75rem;
+      color: #ffffff;
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin-top: 1.65rem;
+      margin-bottom: 0.55rem;
+      color: #34d399;
+    }
+    p, li {
+      color: #cbd5e1;
+      font-size: 0.96rem;
+      margin-bottom: 0.65rem;
+    }
+    ul {
+      padding-left: 1.35rem;
+      margin-bottom: 0.85rem;
+    }
+    code {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      padding: 0.12rem 0.4rem;
+      border-radius: 6px;
+      color: #6ee7b7;
+      font-size: 0.88rem;
+    }
+    .summary-en {
+      margin-top: 2rem;
+      padding: 1.15rem 1.25rem;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+    }
+    .summary-en h2 {
+      margin-top: 0;
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 1.75rem;
+      padding: 0.65rem 1.2rem;
+      background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      border-radius: 10px;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .back-link:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+    .meta {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="header">
+      <div class="brand">
+        <span class="brand-title">SmartNotes</span>
+      </div>
+      <span class="badge">Privacidad &amp; OAuth 2.0</span>
+    </div>
+
+    <h1>Política de Privacidad</h1>
+    <p class="meta">Última actualización: diciembre de 2026</p>
+
+    <p>
+      <strong>SmartNotes</strong> es una aplicación personal de gestión de notas y tareas diseñada bajo el principio de privacidad absoluta: tus datos te pertenecen únicamente a ti.
+    </p>
+
+    <h2>1. Sin servidores propios ni recopilación de datos</h2>
+    <p>
+      SmartNotes funciona exclusivamente en tu dispositivo (navegador web, PWA o aplicación de escritorio) y se comunica directamente con las APIs oficiales de Google. <strong>No recopilamos, vendemos, analizamos ni almacenamos tus notas o datos personales en ningún servidor externo.</strong>
+    </p>
+
+    <h2>2. Uso de Google OAuth 2.0 y permisos solicitados</h2>
+    <p>Al iniciar sesión con tu cuenta de Google, SmartNotes solicita únicamente los permisos mínimos necesarios:</p>
+    <ul>
+      <li><code>drive.file</code>: permite crear y sincronizar únicamente la carpeta <code>SmartNotes</code> y el archivo <code>notas.json</code> dentro de tu propio Google Drive, sin acceso al resto de tus archivos.</li>
+      <li><code>userinfo.profile</code> y <code>userinfo.email</code>: muestran el nombre y correo electrónico de la cuenta activa dentro de la interfaz para que sepas con qué cuenta estás sincronizando.</li>
+    </ul>
+
+    <h2>3. Almacenamiento local y sesión persistente</h2>
+    <ul>
+      <li>En tu navegador y en la app de escritorio se guarda una copia local en caché de tus notas para evitar pérdidas de datos y permitir trabajo sin conexión.</li>
+      <li>En la versión de escritorio (Windows), la sesión de Google (<code>refresh_token</code>) se guarda localmente en la carpeta de datos de tu usuario en Windows para recordar tu cuenta al abrir la aplicación.</li>
+    </ul>
+
+    <h2>4. Cómo revocar el acceso o borrar tus datos</h2>
+    <p>
+      Puedes cerrar sesión en cualquier momento pulsando <strong>«Salir»</strong> en la barra lateral de SmartNotes (lo que borra los tokens y la caché local del dispositivo) o revocar el acceso directamente desde los permisos de tu Cuenta de Google.
+    </p>
+
+    <section class="summary-en">
+      <h2>English Summary</h2>
+      <p>
+        SmartNotes is a client-side notes and task manager. It does not operate any backend server and never collects, sells, or shares user data. All notes are stored exclusively in the user's own Google Drive (<code>SmartNotes/notas.json</code> via the minimal <code>drive.file</code> scope) and cached locally on the user's device. Users can revoke access at any time via the in-app "Salir" button or their Google Account security settings.
+      </p>
+    </section>
+
+    <a class="back-link" href="./">← Volver a SmartNotes</a>
+  </main>
+</body>
+</html>

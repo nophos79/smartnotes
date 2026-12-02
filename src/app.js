@@ -120,6 +120,9 @@ class NotesApp {
     this.driveFileId = localStorage.getItem('smartnotes_gdrive_file_id') || null;
     this.driveUser = null;
     this.driveSaveTimeout = null;
+    this.tauriRefreshTimer = null;
+    this.isRestoringDesktopSession = false;
+    this.isDesktopOfflineCache = false;
     this.editingCategoryId = null;
 
     // Restauración inmediata desde caché local para que al abrir la app nunca se vea vacía
@@ -1441,8 +1444,120 @@ class NotesApp {
     }
   }
 
-  // --- Sincronización en la Nube con Google Drive (OAuth 2.0 / GIS) ---
+  // --- Sincronización en la Nube con Google Drive (OAuth 2.0 / GIS + Tauri Desktop) ---
+  isTauriDesktop() {
+    return Boolean(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
+  }
+
+  tauriInvoke(cmd, args = {}) {
+    return window.__TAURI__.core.invoke(cmd, args);
+  }
+
+  scheduleTauriTokenRefresh(expiresIn = 3600) {
+    if (this.tauriRefreshTimer) {
+      clearTimeout(this.tauriRefreshTimer);
+      this.tauriRefreshTimer = null;
+    }
+    const delaySecs = Math.max((Number(expiresIn) || 3600) - 300, 60);
+    this.tauriRefreshTimer = setTimeout(() => {
+      this.refreshTauriDesktopToken({ silent: true });
+    }, delaySecs * 1000);
+  }
+
+  async refreshTauriDesktopToken({ silent = true } = {}) {
+    if (!this.isTauriDesktop()) return false;
+    try {
+      const session = await this.tauriInvoke('google_desktop_get_session', { forceRefresh: true });
+      if (session && session.access_token) {
+        this.driveAccessToken = session.access_token;
+        this.isDesktopOfflineCache = false;
+        try {
+          localStorage.setItem('smartnotes_gdrive_connected', 'true');
+          localStorage.setItem('smartnotes_gdrive_token', session.access_token);
+          const exp = Date.now() + (Number(session.expires_in) || 3600) * 1000;
+          localStorage.setItem('smartnotes_gdrive_expires_at', String(exp));
+          if (session.user) {
+            this.driveUser = session.user;
+            localStorage.setItem('smartnotes_gdrive_user', JSON.stringify(session.user));
+          }
+        } catch {}
+        this.scheduleTauriTokenRefresh(session.expires_in);
+        this.updateGoogleSyncUI('connected');
+        return true;
+      }
+    } catch (err) {
+      const msg = String(err || '');
+      if (msg.includes('SESSION_REVOKED')) {
+        this.driveAccessToken = null;
+        this.isDesktopOfflineCache = false;
+        this.updateGoogleSyncUI('reconnect', 'Sesión revocada — reconecta con Google');
+        if (!silent) {
+          this.showSyncToast('Tu sesión de Google expiró o fue revocada. Pulsa Reconectar.', true);
+        }
+        this.render();
+      } else {
+        console.warn('Error renovando sesión de escritorio:', msg);
+      }
+    }
+    return false;
+  }
+
+  async restoreTauriDesktopSession() {
+    this.isRestoringDesktopSession = true;
+    if (localStorage.getItem('smartnotes_gdrive_connected') === 'true') {
+      this.updateGoogleSyncUI('syncing', 'Restaurando sesión de Google...');
+    }
+
+    try {
+      const session = await this.tauriInvoke('google_desktop_get_session', { forceRefresh: false });
+      if (session && session.access_token) {
+        this.driveAccessToken = session.access_token;
+        this.isDesktopOfflineCache = false;
+        try {
+          localStorage.setItem('smartnotes_gdrive_connected', 'true');
+          localStorage.setItem('smartnotes_gdrive_token', session.access_token);
+          const exp = Date.now() + (Number(session.expires_in) || 3600) * 1000;
+          localStorage.setItem('smartnotes_gdrive_expires_at', String(exp));
+          if (session.user) {
+            this.driveUser = session.user;
+            localStorage.setItem('smartnotes_gdrive_user', JSON.stringify(session.user));
+          }
+        } catch {}
+
+        this.scheduleTauriTokenRefresh(session.expires_in);
+        this.isRestoringDesktopSession = false;
+        await this.syncWithGoogleDrive();
+      } else {
+        this.isRestoringDesktopSession = false;
+        this.isDesktopOfflineCache = false;
+        this.updateGoogleSyncUI('disconnected');
+        this.render();
+      }
+    } catch (err) {
+      this.isRestoringDesktopSession = false;
+      const msg = String(err || '');
+      if (msg.includes('SESSION_REVOKED')) {
+        this.driveAccessToken = null;
+        this.isDesktopOfflineCache = false;
+        this.updateGoogleSyncUI('reconnect', 'Vuelve a iniciar sesión');
+      } else {
+        // Error de red al iniciar: conservar caché local visible y avisar
+        this.isDesktopOfflineCache = this.notes.length > 0;
+        this.updateGoogleSyncUI('reconnect', 'Sin conexión (modo local)');
+        if (this.notes.length > 0) {
+          this.showSyncToast('Sin conexión. Mostrando tus notas guardadas en caché.', true);
+        }
+      }
+      this.render();
+    }
+  }
+
   initGoogleDrive() {
+    if (this.isTauriDesktop()) {
+      this.restoreTauriDesktopSession();
+      return;
+    }
+
     this.googleClientId = GOOGLE_CLIENT_ID;
     const isDriveConnected = localStorage.getItem('smartnotes_gdrive_connected') === 'true';
 
@@ -1467,7 +1582,7 @@ class NotesApp {
   }
 
   setupGisClient() {
-    if (!this.googleClientId) return;
+    if (this.isTauriDesktop() || !this.googleClientId) return;
     if (window.google && window.google.accounts && window.google.accounts.oauth2) {
       try {
         this.driveTokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -1496,7 +1611,11 @@ class NotesApp {
         const isDriveConnected = localStorage.getItem('smartnotes_gdrive_connected') === 'true';
         if (isDriveConnected && !this.driveAccessToken) {
           try {
-            this.driveTokenClient.requestAccessToken({ prompt: '' });
+            const reqOpts = { prompt: '' };
+            if (this.driveUser && this.driveUser.email) {
+              reqOpts.hint = this.driveUser.email;
+            }
+            this.driveTokenClient.requestAccessToken(reqOpts);
           } catch (e) {
             console.log('Renovación automática silenciosa requiere interacción del usuario');
           }
@@ -1509,7 +1628,32 @@ class NotesApp {
     }
   }
 
-  handleConnectGoogleDrive() {
+  async handleConnectGoogleDrive() {
+    if (this.isTauriDesktop()) {
+      this.updateGoogleSyncUI('syncing', 'Completa el inicio de sesión en tu navegador...');
+      try {
+        const loginHint = this.driveUser && this.driveUser.email ? this.driveUser.email : null;
+        const res = await this.tauriInvoke('google_desktop_login', { loginHint });
+        if (res && res.access_token) {
+          this.scheduleTauriTokenRefresh(res.expires_in);
+          await this.handleDriveTokenReceived(res.access_token, res.expires_in, res.user || null);
+        }
+      } catch (err) {
+        console.error('Error en OAuth de escritorio:', err);
+        if (localStorage.getItem('smartnotes_gdrive_connected') === 'true') {
+          this.updateGoogleSyncUI('reconnect', 'Inicio de sesión incompleto');
+        } else {
+          this.updateGoogleSyncUI('disconnected');
+        }
+        await this.showAlert({
+          title: 'Inicio de Sesión con Google',
+          message: String(err || 'No se pudo completar el inicio de sesión con Google.'),
+          icon: '⚠️'
+        });
+      }
+      return;
+    }
+
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
       this.showAlert({
         title: 'Cargando Servicios de Google',
@@ -1525,13 +1669,17 @@ class NotesApp {
 
     if (this.driveTokenClient) {
       this.updateGoogleSyncUI('syncing', 'Iniciando sesión...');
-      // Si ya estaba conectado, intentar primero silencioso o directo
-      this.driveTokenClient.requestAccessToken({ prompt: '' });
+      const reqOpts = { prompt: '' };
+      if (this.driveUser && this.driveUser.email) {
+        reqOpts.hint = this.driveUser.email;
+      }
+      this.driveTokenClient.requestAccessToken(reqOpts);
     }
   }
 
-  async handleDriveTokenReceived(accessToken, expiresIn = 3600) {
+  async handleDriveTokenReceived(accessToken, expiresIn = 3600, userProfile = null) {
     this.driveAccessToken = accessToken;
+    this.isDesktopOfflineCache = false;
     try {
       localStorage.setItem('smartnotes_gdrive_connected', 'true');
       localStorage.setItem('smartnotes_gdrive_token', accessToken);
@@ -1541,20 +1689,26 @@ class NotesApp {
       console.warn('Error guardando token de sesión:', e);
     }
 
-    this.updateGoogleSyncUI('syncing', 'Obteniendo perfil...');
-
-    try {
-      const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      });
-      if (userRes.ok) {
-        this.driveUser = await userRes.json();
-        try {
-          localStorage.setItem('smartnotes_gdrive_user', JSON.stringify(this.driveUser));
-        } catch {}
+    if (userProfile) {
+      this.driveUser = userProfile;
+      try {
+        localStorage.setItem('smartnotes_gdrive_user', JSON.stringify(userProfile));
+      } catch {}
+    } else {
+      this.updateGoogleSyncUI('syncing', 'Obteniendo perfil...');
+      try {
+        const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (userRes.ok) {
+          this.driveUser = await userRes.json();
+          try {
+            localStorage.setItem('smartnotes_gdrive_user', JSON.stringify(this.driveUser));
+          } catch {}
+        }
+      } catch (e) {
+        console.warn('No se pudo obtener información del perfil:', e);
       }
-    } catch (e) {
-      console.warn('No se pudo obtener información del perfil:', e);
     }
 
     await this.syncWithGoogleDrive();
@@ -1595,7 +1749,7 @@ class NotesApp {
     return null;
   }
 
-  async syncWithGoogleDrive() {
+  async syncWithGoogleDrive(isRetry = false) {
     if (!this.driveAccessToken) return;
     this.updateGoogleSyncUI('syncing', 'Buscando carpeta SmartNotes...');
 
@@ -1615,6 +1769,12 @@ class NotesApp {
       });
 
       if (!searchRes.ok) {
+        if (searchRes.status === 401 && this.isTauriDesktop() && !isRetry) {
+          const refreshed = await this.refreshTauriDesktopToken({ silent: true });
+          if (refreshed) {
+            return await this.syncWithGoogleDrive(true);
+          }
+        }
         throw new Error('Error al conectar con Google Drive: ' + searchRes.statusText);
       }
 
@@ -1852,6 +2012,12 @@ class NotesApp {
 
       if (!res.ok) {
         if (res.status === 401) {
+          if (this.isTauriDesktop() && !options._retried) {
+            const refreshed = await this.refreshTauriDesktopToken({ silent: true });
+            if (refreshed) {
+              return await this.saveToGoogleDriveImmediate({ ...options, _retried: true });
+            }
+          }
           this.updateGoogleSyncUI('reconnect', 'Sesión expirada');
           this.showSyncToast('Sesión de Google expirada. Toca la nube para reconectar.', true);
           this.updateSyncIndicators();
@@ -1942,7 +2108,15 @@ class NotesApp {
   }
 
   disconnectGoogleDrive() {
+    if (this.tauriRefreshTimer) {
+      clearTimeout(this.tauriRefreshTimer);
+      this.tauriRefreshTimer = null;
+    }
+    if (this.isTauriDesktop()) {
+      this.tauriInvoke('google_desktop_logout').catch(() => {});
+    }
     this.driveAccessToken = null;
+    this.isDesktopOfflineCache = false;
     this.driveUser = null;
     this.driveFileId = null;
     try {
@@ -1967,8 +2141,8 @@ class NotesApp {
       this.syncDot.className = 'sync-dot connected';
       this.syncStatusText.textContent = 'Sincronizado';
       const userLabel = this.driveUser ? (this.driveUser.email || this.driveUser.name) : 'Google Drive';
-      this.syncFolderText.textContent = `📁 SmartNotes / notas.json`;
-      this.syncFolderText.title = `Conectado como ${userLabel}`;
+      this.syncFolderText.textContent = (this.driveUser && this.driveUser.email) ? `👤 ${this.driveUser.email}` : '📁 SmartNotes / notas.json';
+      this.syncFolderText.title = `📁 SmartNotes / notas.json — Conectado como ${userLabel}`;
       if (this.connectDriveBtn) this.connectDriveBtn.style.display = 'none';
       if (this.disconnectDriveBtn) this.disconnectDriveBtn.style.display = 'inline-flex';
       if (this.driveConnectedActions) this.driveConnectedActions.style.display = 'flex';
@@ -2315,8 +2489,8 @@ class NotesApp {
   render() {
     this.updateStats();
 
-    // Si Google Drive no está conectado, mostrar tarjeta para conectar
-    if (!this.driveAccessToken) {
+    // Si Google Drive no está conectado (y no está restaurando sesión ni mostrando caché offline de escritorio), mostrar tarjeta para conectar
+    if (!this.driveAccessToken && !(this.isTauriDesktop() && (this.isRestoringDesktopSession || this.isDesktopOfflineCache) && this.notes.length > 0)) {
       this.currentFilterTitle.innerHTML = `<span>Sincronización en la Nube</span>`;
       this.currentFilterCount.textContent = '';
 
@@ -2592,8 +2766,8 @@ window.addEventListener('DOMContentLoaded', () => {
   new NotesApp();
 });
 
-// Registro de Service Worker para PWA (Instalación en Móvil y Escritorio)
-if ('serviceWorker' in navigator && (window.location.protocol.startsWith('http') || window.location.protocol.startsWith('https'))) {
+// Registro de Service Worker para PWA (Instalación en Móvil y Escritorio, excluido en app Tauri)
+if (!window.__TAURI__ && 'serviceWorker' in navigator && (window.location.protocol.startsWith('http') || window.location.protocol.startsWith('https'))) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
       .then((reg) => {

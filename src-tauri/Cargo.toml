@@ -1,0 +1,25 @@
+[package]
+name = "smartnotes"
+version = "9.14.0"
+description = "SmartNotes - Gestor Inteligente de Tareas y Notas con Google Drive"
+authors = ["nophos79"]
+edition = "2021"
+
+[lib]
+name = "smartnotes_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+url = "2"
+open = "5"
+tokio = { version = "1", features = ["rt-multi-thread"] }

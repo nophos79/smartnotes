@@ -247,3 +247,9 @@
 - [x] **T129**: Implementar Smart Merge bidireccional (`mergeNotes`, `mergeCategories`) que preserva notas locales creadas durante desconexiones o sesiones expiradas y previene sobreescrituras ciegas por copias remotas obsoletas.
 - [x] **T130**: Incorporar guardado inmediato verificado (`saveToGoogleDriveImmediate`) con toasts de confirmación, botón e indicador de sincronización en topbar con contador de notas pendientes (`#topbarSyncBtn`, `#topbarSyncBadge`) e insignias visuales por nota (`☁️✓` sincronizada, `☁️⏳` pendiente, `☁️⚠️` error).
 - [x] **T131**: Implementar modal de recuperación e historial (`#recoveryModal`) con soporte para Google Drive Revisions API v3 y copias de seguridad locales rotativas (`smartnotes_backup_latest`, `smartnotes_backup_prev`).
+
+## Fase 45: Empaquetado Nativo Tauri v2 para Windows y Login Persistente con Google (v9.14)
+- [x] **T132**: Configurar proyecto Tauri v2 (`package.json`, `.gitignore`, `scripts/build.js` con salida `dist-tauri/`, `src-tauri/Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/default.json` y `privacy.html`).
+- [x] **T133**: Implementar comandos Rust en `src-tauri/src/lib.rs` para flujo OAuth 2.0 PKCE Loopback (`google_desktop_login`, `google_desktop_get_session`, `google_desktop_logout`) con persistencia local del `refresh_token` y perfil de usuario en `google_session.json`.
+- [x] **T134**: Integrar en `src/app.js` detección automática de Tauri (`window.__TAURI__`), restauración silenciosa de sesión al abrir la app, renovación proactiva antes de caducidad, reintento automático tras `401` y soporte de `login_hint` con el correo de la cuenta seleccionada.
+- [x] **T135**: Crear workflow `.github/workflows/build-desktop.yml` para compilar `SmartNotes-Setup-x64.exe` y `SmartNotes-Portable-x64.exe` con los secrets `GOOGLE_DESKTOP_CLIENT_ID` y `GOOGLE_DESKTOP_CLIENT_SECRET`, y actualizar `.github/workflows/deploy.yml` con compilación web automática.
