@@ -142,7 +142,7 @@ async fn fetch_userinfo(client: &reqwest::Client, access_token: &str) -> Option<
         .send()
         .await
         .ok()?;
-    if !res.is_success() {
+    if !res.status().is_success() {
         return None;
     }
     res.json::<GoogleUser>().await.ok()
@@ -328,13 +328,13 @@ pub async fn google_desktop_login(
     let expected_state = URL_SAFE_NO_PAD.encode(state_bytes);
 
     let mut auth_params: Vec<(&str, &str)> = vec![
-        ("client_id", &client_id),
-        ("redirect_uri", &redirect_uri),
+        ("client_id", client_id.as_str()),
+        ("redirect_uri", redirect_uri.as_str()),
         ("response_type", "code"),
         ("scope", GOOGLE_OAUTH_SCOPE),
-        ("code_challenge", &code_challenge),
+        ("code_challenge", code_challenge.as_str()),
         ("code_challenge_method", "S256"),
-        ("state", &expected_state),
+        ("state", expected_state.as_str()),
         ("access_type", "offline"),
         ("prompt", "select_account consent"),
     ];
@@ -345,7 +345,7 @@ pub async fn google_desktop_login(
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     if let Some(ref hint) = hint_trimmed {
-        auth_params.push(("login_hint", hint));
+        auth_params.push(("login_hint", hint.as_str()));
     }
 
     let auth_url = Url::parse_with_params("https://accounts.google.com/o/oauth2/v2/auth", auth_params)

@@ -1,6 +1,6 @@
 {
   "name": "smartnotes",
-  "version": "9.14.0",
+  "version": "9.14.1",
   "private": true,
   "description": "SmartNotes - Gestor inteligente de tareas y notas con Google Drive (Web/PWA y Escritorio Tauri)",
   "scripts": {
