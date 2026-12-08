@@ -302,7 +302,7 @@ fn wait_for_oauth_callback(listener: TcpListener) -> Result<CallbackOutcome, Str
 }
 
 #[tauri::command]
-pub async fn google_desktop_login(
+async fn google_desktop_login(
     app: AppHandle,
     login_hint: Option<String>,
 ) -> Result<DesktopSessionResponse, String> {
@@ -437,7 +437,7 @@ pub async fn google_desktop_login(
 }
 
 #[tauri::command]
-pub async fn google_desktop_get_session(
+async fn google_desktop_get_session(
     app: AppHandle,
     force_refresh: Option<bool>,
 ) -> Result<Option<DesktopSessionResponse>, String> {
@@ -513,7 +513,7 @@ pub async fn google_desktop_get_session(
 }
 
 #[tauri::command]
-pub async fn google_desktop_logout(app: AppHandle) -> Result<(), String> {
+async fn google_desktop_logout(app: AppHandle) -> Result<(), String> {
     if let Ok(Some(session)) = load_stored_session(&app) {
         if let Ok(client) = http_client() {
             let body = form_urlencoded::Serializer::new(String::new())

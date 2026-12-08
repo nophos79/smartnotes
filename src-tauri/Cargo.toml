@@ -1,6 +1,6 @@
 [package]
 name = "smartnotes"
-version = "9.14.1"
+version = "9.14.2"
 description = "SmartNotes - Gestor Inteligente de Tareas y Notas con Google Drive"
 authors = ["nophos79"]
 edition = "2021"
